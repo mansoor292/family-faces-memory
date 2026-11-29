@@ -86,7 +86,7 @@ input{font:600 18px system-ui,sans-serif;border:2px solid var(--ink);border-radi
       <button class="sz" id="s10">10 pairs</button><button class="sz" id="s19">All 19 pairs</button>
     </span>
     <button class="primary big" id="start" disabled>Start game</button>
-    <div class="row"><button id="copy">Copy game link</button><button id="clear">Clear players</button></div>
+    <div class="row"><button id="copy">Copy link</button><button id="copypw">Copy link with password</button><button id="clear">Clear players</button></div>
   </div>
   <div class="col" id="joinctl" hidden><button id="joinx">Back to the game</button></div>
 </section>
@@ -100,7 +100,7 @@ input{font:600 18px system-ui,sans-serif;border:2px solid var(--ink);border-radi
 <script>
 const SB_URL='https://ophnjqjmxeohbyydxnlg.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9waG5qcWpteGVvaGJ5eWR4bmxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI2MzYyMDIsImV4cCI6MjA3ODIxMjIwMn0.ShmVLhmnCYuUBL6f6i1-TnMlpy_3MK4kezetcimA62c';
-const NF=19, MAXP=8, MINP=2, IDLE_MS=20000;
+const NF=19, MAXP=8, MINP=1, IDLE_MS=20000;
 const COLORS=[0,1,2,3,4,5,6,7].map(i=>'var(--p'+i+')');
 const $=id=>document.getElementById(id);
 let sb=null, ch=null, pw='', folder='', S=null, V=-1, busy=false, boardKey='', missTimer=null, missSeenV=-1, joining=false, lastChange=Date.now(), started=false;
@@ -187,8 +187,8 @@ function renderLobby(){
   show('lobby');$('over').classList.remove('show');$('lobbyctl').hidden=false;$('joinctl').hidden=true;
   renderPicker();
   const k=S.players.length;
-  $('hint').textContent=!amIn()?(k>=MAXP?'The game is full. You can watch.':'Tap your own face to join.'):k<MINP?"You're in. Waiting for others to tap their faces…":k+' players are in. Anyone can press Start.';
-  $('start').disabled=k<MINP;$('start').textContent=k<MINP?'Start game':'Start with '+k+' players';
+  $('hint').textContent=!amIn()?(k>=MAXP?'The game is full. You can watch.':'Tap your own face to join.'):k===1?"You're in. Start a solo game, or wait for others to tap their faces.":k+' players are in. Anyone can press Start.';
+  $('start').disabled=k<MINP;$('start').textContent=k<MINP?'Start game':k===1?'Start solo game':'Start with '+k+' players';
   $('s10').setAttribute('aria-pressed',S.size===10);$('s19').setAttribute('aria-pressed',S.size===19);
 }
 function renderJoin(){
@@ -201,7 +201,9 @@ $('start').onclick=()=>act(s=>s.phase==='lobby'?startMut(s):false);
 $('s10').onclick=()=>act(s=>{if(s.phase!=='lobby'||s.size===10)return false;s.size=10});
 $('s19').onclick=()=>act(s=>{if(s.phase!=='lobby'||s.size===19)return false;s.size=19});
 twoTap($('clear'),'Clear players',()=>act(s=>{if(s.phase!=='lobby'||!s.players.length)return false;s.players=[]}));
-$('copy').onclick=async()=>{const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);$('copy').textContent='Link copied'}catch(e){$('copy').textContent=u}setTimeout(()=>$('copy').textContent='Copy game link',2500)};
+function copyBtn(b,label,url){b.onclick=async()=>{const u=url();try{await navigator.clipboard.writeText(u);b.textContent='Copied'}catch(e){b.textContent=u}setTimeout(()=>b.textContent=label,2500)}}
+copyBtn($('copy'),'Copy link',()=>location.origin+location.pathname);
+copyBtn($('copypw'),'Copy link with password',()=>location.origin+location.pathname+'?pw='+encodeURIComponent(pw));
 $('joinb').onclick=()=>{joining=true;render()};
 $('joinx').onclick=()=>{joining=false;render()};
 
@@ -293,8 +295,12 @@ function render(){
 (async function(){
   if(!window.supabase){err('Could not load the game. Check your connection and reload.');return}
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
+  // a password in the link (?pw=... or #pw=...) signs the visitor in directly
+  const fromUrl=(new URLSearchParams(location.search).get('pw')||new URLSearchParams(location.hash.slice(1)).get('pw')||'').trim();
+  if(fromUrl&&await tryEnter(fromUrl,true))return;
   let saved='';try{saved=localStorage.getItem('ffm-pw')||''}catch(e){}
   if(saved&&await tryEnter(saved,true))return;
+  if(fromUrl)err('The password in this link is not right.');
   show('gate');
 })();
 </script></body></html>
